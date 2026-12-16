@@ -1,3 +1,4 @@
+import { decodeMutf8 } from './mutf8.mjs';
 /**
  * Минимальный разбор .class (JVM) на Node — чтобы доставать из jar то, что моды задают кодом, а не данными:
  * константы перечислений (аргументы конструкторов), значения static final полей, цели лямбд.
@@ -33,6 +34,7 @@ const MODULE = 19;
 const PACKAGE = 20;
 
 export function parseClass(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 10) throw new Error('Ожидался Buffer class-файла');
   let p = 0;
   const u1 = () => buf[p++];
   const u2 = () => ((p += 2), buf.readUInt16BE(p - 2));
@@ -46,8 +48,8 @@ export function parseClass(buf) {
     switch (tag) {
       case UTF8: {
         const len = u2();
-        // Модифицированный UTF-8: для имён и строк модов достаточно обычного декодирования
-        cp[i] = { tag, v: buf.toString('utf8', p, p + len) };
+        // Modified UTF-8 сохраняет нулевой символ и суррогатные пары.
+        cp[i] = { tag, v: decodeMutf8(buf, p, len) };
         p += len;
         break;
       }
@@ -199,15 +201,22 @@ export function instructions(code) {
       const base = (pc + 4) & ~3;
       const low = code.readInt32BE(base + 4);
       const high = code.readInt32BE(base + 8);
+      if (high < low) throw new Error('Некорректный tableswitch');
       len = base + 12 + (high - low + 1) * 4 - pc;
     } else if (op === 0xab) {
       // lookupswitch
       const base = (pc + 4) & ~3;
-      len = base + 8 + code.readInt32BE(base + 4) * 8 - pc;
+      const pairs = code.readInt32BE(base + 4);
+      if (pairs < 0) throw new Error('Некорректный lookupswitch');
+      len = base + 8 + pairs * 8 - pc;
     } else if (op === 0xc4) {
+      if (![0x15, 0x16, 0x17, 0x18, 0x19, 0x36, 0x37, 0x38, 0x39, 0x3a, 0xa9, 0x84].includes(code[pc + 1]))
+        throw new Error('Некорректный wide');
       len = code[pc + 1] === 0x84 ? 6 : 4; // wide
     } else if (len === 2) ins.index = op === 0x10 ? code.readInt8(pc + 1) : code[pc + 1];
     else if (len >= 3) ins.index = op === 0x11 ? code.readInt16BE(pc + 1) : code.readUInt16BE(pc + 1);
+    if (!Number.isSafeInteger(len) || len <= 0 || pc + len > code.length)
+      throw new Error('Некорректная длина инструкции');
     out.push(ins);
     pc += len;
   }

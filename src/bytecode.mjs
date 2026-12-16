@@ -1,13 +1,14 @@
+import { decodeMutf8 } from './mutf8.mjs';
 /**
  * Разбор .class для инструментов кода MCP: заголовок, поля и методы с аннотациями (видимыми и CLASS — как у
  * @Mixin), номера строк, ссылки из байткода (вызовы, поля, классы, строки, лямбды). Без JDK и зависимостей.
- * Длины инструкций — из scripts/mods/classfile.mjs (он же разбирает константы для сборки данных сайта).
+ * Длины инструкций — из classfile.mjs (он же разбирает константы для сборки данных сайта).
  *
  *   const c = parseClassFull(buf)
  *   c.name, c.superName, c.interfaces, c.access, c.annotations, c.fields[], c.methods[]
  *   codeRefs(c, m) → [{ pc, line, op, kind: 'method'|'field'|'class'|'string'|'const'|'lambda', owner, name, desc, value }]
  */
-import { instructions } from '../mods/classfile.mjs';
+import { instructions } from './classfile.mjs';
 
 const UTF8 = 1;
 const INT = 3;
@@ -142,6 +143,7 @@ export function descClasses(desc) {
 // ---------------------------------------------------------------- разбор
 
 export function parseClassFull(buf) {
+  if (!Buffer.isBuffer(buf)) throw new Error('Ожидался Buffer class-файла');
   let p = 0;
   const u1 = () => buf[p++];
   const u2 = () => ((p += 2), buf.readUInt16BE(p - 2));
@@ -156,7 +158,7 @@ export function parseClassFull(buf) {
     switch (tag) {
       case UTF8: {
         const len = u2();
-        cp[i] = { tag, v: buf.toString('utf8', p, p + len) };
+        cp[i] = { tag, v: decodeMutf8(buf, p, len) };
         p += len;
         break;
       }
