@@ -1,0 +1,20 @@
+{
+  "name": "jvm-class-inspector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Анализ JVM class-файлов и ссылок байткода в Node.js без JDK.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Jason1258t",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jason1258t/jvm-class-inspector.git"
+  },
+  "homepage": "https://github.com/Jason1258t/jvm-class-inspector#readme",
+  "bugs": {
+    "url": "https://github.com/Jason1258t/jvm-class-inspector/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
